@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Gestor de Tareas</title>
+  <style>
+    body { font-family: Arial; background: #f5f5f5; text-align: center; }
+    h1 { color: #333; }
+    input, button { padding: 10px; margin: 5px; border-radius: 8px; border: 1px solid #ccc; }
+    button { background: #4CAF50; color: white; cursor: pointer; }
+    button:hover { background: #45a049; }
+
+    .sections {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 30px;
+    }
+    .section {
+      background: white;
+      padding: 15px;
+      width: 30%;
+      border-radius: 12px;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+    }
+    .task {
+      background: #e9e9e9;
+      margin: 8px;
+      padding: 10px;
+      border-radius: 8px;
+    }
+    .task button {
+      margin: 5px;
+      border: none;
+      padding: 5px 8px;
+      border-radius: 5px;
+    }
+    .todo { border-top: 5px solid #ff9800; }
+    .doing { border-top: 5px solid #2196F3; }
+    .done { border-top: 5px solid #4CAF50; }
+  </style>
+</head>
+<body>
+  <h1>Gestor de Tareas</h1>
+
+  <input id="taskInput" type="text" placeholder="Escribe una tarea">
+  <button id="addBtn">Agregar</button>
+
+  <div id="noTasks">No hay tareas registradas.</div>
+
+  <div class="sections" id="sections" style="display:none;">
+    <div class="section todo">
+      <h3>To do</h3>
+      <div id="todoList"></div>
+    </div>
+    <div class="section doing">
+      <h3>Doing</h3>
+      <div id="doingList"></div>
+    </div>
+    <div class="section done">
+      <h3>Done</h3>
+      <div id="doneList"></div>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:3000/tasks';
+
+    const input = document.getElementById('taskInput');
+    const addBtn = document.getElementById('addBtn');
+    const noTasks = document.getElementById('noTasks');
+    const sections = document.getElementById('sections');
+
+    const todoList = document.getElementById('todoList');
+    const doingList = document.getElementById('doingList');
+    const doneList = document.getElementById('doneList');
+
+    addBtn.addEventListener('click', addTask);
+    input.addEventListener('keypress', e => {
+      if (e.key === 'Enter') addTask();
+    });
+
+    async function loadTasks() {
+      const res = await fetch(API);
+      const tasks = await res.json();
+      renderTasks(tasks);
+    }
+
+    async function addTask() {
+      const title = input.value.trim();
+      if (!title) return alert('Debes escribir un nombre');
+      await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+      input.value = '';
+      loadTasks();
+    }
+
+    async function changeStatus(id, status) {
+      await fetch(`${API}/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      loadTasks();
+    }
+
+    function renderTasks(tasks) {
+      [todoList, doingList, doneList].forEach(list => list.innerHTML = '');
+
+      if (tasks.length === 0) {
+        noTasks.style.display = 'block';
+        sections.style.display = 'none';
+        return;
+      }
+
+      noTasks.style.display = 'none';
+      sections.style.display = 'flex';
+
+      tasks.forEach(task => {
+        const div = document.createElement('div');
+        div.className = 'task';
+        div.textContent = task.title;
+
+        if (task.status === 'todo') {
+          const btn = document.createElement('button');
+          btn.textContent = '→ Doing';
+          btn.onclick = () => changeStatus(task.id, 'doing');
+          div.appendChild(btn);
+          todoList.appendChild(div);
+        } else if (task.status === 'doing') {
+          const btnNext = document.createElement('button');
+          btnNext.textContent = '→ Done';
+          btnNext.onclick = () => changeStatus(task.id, 'done');
+          div.appendChild(btnNext);
+
+          const btnPrev = document.createElement('button');
+          btnPrev.textContent = '← To do';
+          btnPrev.onclick = () => changeStatus(task.id, 'todo');
+          div.appendChild(btnPrev);
+          doingList.appendChild(div);
+        } else if (task.status === 'done') {
+          doneList.appendChild(div);
+        }
+      });
+    }
+
+    loadTasks();
+  </script>
+</body>
+</html>
